@@ -4,10 +4,13 @@ const BOOK=[],Paint=(()=>{
  const W=1600,H=1200,cache=new Map();
  const canvas=(w=W,h=H)=>Object.assign(document.createElement('canvas'),{width:w,height:h});
  async function raster(url){const im=new Image();im.src=url;await im.decode();return im}
- async function page(id){
+ // Версия 1 нужна для редактирования рисунков из старой галереи.
+ async function page(story,edition=2){
+  const id=story+(edition===2?5:0);
   if(!cache.has(id))cache.set(id,(async()=>{
    const [outline,mask]=await Promise.all([raster(BOOK[id].ink),raster(BOOK[id].areas)]);
    const c=canvas(),ctx=c.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(outline,0,0,W,H);const line=ctx.getImageData(0,0,W,H).data;
    ctx.drawImage(mask,0,0);const data=ctx.getImageData(0,0,W,H).data;
    const ids=new Uint8Array(W*H),paths={};
    // Непересекающиеся горизонтальные отрезки покрывают все пиксели до середины контура.
@@ -15,7 +18,7 @@ const BOOK=[],Paint=(()=>{
     let last=0,x0=0;
     for(let x=0;x<=W;x++){
      const p=y*W+x,m=x===W?0:data[p*4];
-     if(x<W)ids[p]=m;
+     if(x<W)ids[p]=line[p*4]>165?m:0;
      if(m!==last){
       if(last)(paths[last]??=new Path2D()).rect(x0,y,x-x0,1);
       last=m;x0=x
@@ -49,12 +52,12 @@ const BOOK=[],Paint=(()=>{
   ctx.globalCompositeOperation='multiply';ctx.drawImage(pg.outline,0,0,out.width,out.height);
   return out
  }
- async function preview(id,actions,width){
-  let pg=await page(id),base=canvas();
+ async function preview(id,actions,width,edition=2){
+  let pg=await page(id,edition),base=canvas();
   replay(base.getContext('2d'),pg,actions);return compose(base,pg,width)
  }
- async function create(container,id,initial=[]){
-  const pg=await page(id),base=canvas(),ctx=base.getContext('2d'),anim=canvas(),fx=anim.getContext('2d');
+ async function create(container,id,initial=[],edition=2){
+  const pg=await page(id,edition),base=canvas(),ctx=base.getContext('2d'),anim=canvas(),fx=anim.getContext('2d');
   const ink=pg.outline.cloneNode();ink.className='ink';ink.draggable=false;ink.alt=STORIES[id];
   base.className='paint';anim.className='paint fade';
   container.replaceChildren(base,anim,ink);

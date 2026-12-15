@@ -1,7 +1,7 @@
 'use strict';
 const $=(s,r=document)=>r.querySelector(s),all=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const stage=$('#stage'),screenEl=$('#screen'),overlay=$('#overlay'),effects=$('#effects');
-let scale=1,screenName,level=1,count=20,phase,story,lastStory=Number(pref('story',-1)),cards=[],wheel,chosen,painting,pictureId,afterClose,turn=0,hintTimer,reactionTimer,toastTimer,pageIndex=0;
+let scale=1,screenName,level=1,count=20,phase,story,lastStory=Number(pref('story',-1)),cards=[],wheel,chosen,painting,pictureId,edition=2,afterClose,turn=0,hintTimer,reactionTimer,toastTimer,pageIndex=0;
 const image=(src,cl='')=>`<img class="${cl}" draggable="false" alt="" src="${src}">`;
 const art=(l,n)=>image(MATERIAL[l-1][n-1].image);
 const hero=(pose=0)=>`<button data-act="hero" class="hero" aria-label="Клякса" data-base="${pose}">${image('assets/characters/'+pose+'.webp')}</button>`;
@@ -81,7 +81,7 @@ function menu(){
  <div class="options">${pill('rules','Правила','help','blue')+pill('gallery','Моя галерея','gallery','purple')}</div>`)
 }
 function tools(){
- const spots=[[35,15],[53,12],[21,31],[40,32],[59,30],[12,50],[31,51],[50,50],[69,48],[15,69],[34,70],[53,69],[72,67],[28,85],[47,87],[66,84]];
+ const spots=[[37,16],[56,13],[21,33],[41,34],[59,32],[12,52],[32,53],[52,52],[72,51],[17,71],[37,72],[57,71],[77,70],[31,85],[51,86],[70,84]];
  const buttons=[['fill','Заливка'],['brush','Кисточка'],['erase','Ластик'],['undo','Отменить'],['redo','Вернуть'],['clear','Очистить'],['save','Сохранить PNG']];
  return `<div class="tools" inert><div class="palette">${PAINTS.map((c,i)=>`<button class="drop" data-act="color" data-i="${i}" aria-label="${NAMES[i]}" title="${NAMES[i]}" style="left:${spots[i][0]}%;top:${spots[i][1]}%;--h:${c}"></button>`).join('')}</div>
  <div class="toolrow">${buttons.map(([a,b])=>btn(a,b,a)).join('')}</div><div class="sizes">${[18,40,78].map(s=>`<button data-act="size" aria-label="Размер кисти ${s}" data-size="${s}"><i style="width:${s*.5+6}px"></i></button>`).join('')}</div>
@@ -94,7 +94,7 @@ function toolsState(){
  all('.sizes button').forEach(b=>b.setAttribute('aria-pressed',+b.dataset.size===painting.size))
 }
 async function start(pic){
- phase='loading';chosen=null;
+ phase='loading';chosen=null;edition=pic?(pic.edition??1):2;
  if(pic){level=pic.level;count=pic.count;story=pic.story;pictureId=pic.id}
  else{
   story=shuffled([0,1,2,3,4].filter(i=>i!==lastStory))[0];pictureId=Date.now();
@@ -106,7 +106,7 @@ async function start(pic){
  const epoch=turn;
  wheel=makeWheel($('.wheel'));
  if(pic)screenEl.classList.add('coloring');
- let editor=await Paint.create($('.page'),story,pic?.actions);
+ let editor=await Paint.create($('.page'),story,pic?.actions,edition);
  if(epoch!==turn)return;
  painting=editor;
  if(pic)beginPainting();else phase='ready'
@@ -130,8 +130,8 @@ function choose(b){
  clearTimeout(hintTimer);all('.cell .tile').forEach(tile=>{tile.disabled=true;tile.classList.remove('hint')});
  AudioFX.play('pop');phase='focus';activeCard=b;
  const r=b.getBoundingClientRect(),s=stage.getBoundingClientRect();
- zoom=`translate(${(r.left+r.width/2-s.left)/scale-960}px,${(r.top+r.height/2-s.top)/scale-475}px) scale(${r.width/scale/820},${r.height/scale/720})`;
- modal(`<div class="tile big" style="--h:${COLORS[chosen]}">${image(info.image)}${btn('hint','Подсказка для педагога','help','blue')}<span class="answer" hidden>${info.name}</span></div>${btn('ok','Открыть рисунок','check','lime')}`,'focus');
+ zoom=`translate(${(r.left+r.width/2-s.left)/scale-960}px,${(r.top+r.height/2-s.top)/scale-420}px) scale(${r.width/scale/820},${r.height/scale/680})`;
+ modal(`<div class="tile big" style="--h:${COLORS[chosen]}">${image(info.image)}${btn('hint','Подсказка для педагога' ,'help','blue')}</div><span class="answer" hidden>${info.name}</span>${btn('ok','Открыть рисунок','check','lime')}`,'focus');
  b.style.visibility='hidden';AudioFX.play('swoosh');
  $('.big').animate([{transform:zoom},{transform:'none'}],{duration:415,easing:'cubic-bezier(.18,.8,.2,1)'})
 }
@@ -160,7 +160,7 @@ function beginPainting(){$(".tools").inert=false;phase='paint';$('.grid')?.remov
 function finish(){
  if(phase!=='paint')return;
  phase='finished';
- const item={id:pictureId,time:Date.now(),level,count,story,actions:painting.actions,thumb:painting.snapshot(480).toDataURL('image/jpeg',.86)};
+ const item={id:pictureId,time:Date.now(),level,count,story,edition,actions:painting.actions,thumb:painting.snapshot(480).toDataURL('image/jpeg',.86)};
  Gallery.save(item).then(ok=>{if(!ok)toast('Хранилище недоступно. Скачайте рисунок, чтобы сохранить его.')});
  displayPicture(item,painting.snapshot(1440),false);
  AudioFX.play('finish');burst(0,0,true)
@@ -206,14 +206,14 @@ stage.addEventListener('click',async e=>{
   case 'size':painting.set(painting.mode,painting.color,+b.dataset.size);toolsState();break;
   case 'undo':case 'redo':painting.edit(a);break;
   case 'clear':confirmDialog('Начать раскрашивать заново?',()=>painting.edit('clear'));break;
-  case 'save':download(screenName==='game'?painting.snapshot():await Paint.preview(currentPic.story,currentPic.actions,2560));break;
+  case 'save':download(screenName==='game'?painting.snapshot():await Paint.preview(currentPic.story,currentPic.actions,2560,currentPic.edition??1));break;
   case 'done':finish();break;
   case 'continue':start(currentPic);break;
   case 'again':start();break;
   case 'gallery':if(screenName==='menu')pageIndex=0;gallery();break;
   case 'next':pageIndex++;gallery();break;
   case 'prev':pageIndex--;gallery();break;
-  case 'picture':{const p=items[i],epoch=turn,canvas=await Paint.preview(p.story,p.actions,1440);if(epoch===turn)displayPicture(p,canvas,true);break}
+  case 'picture':{const p=items[i],epoch=turn,canvas=await Paint.preview(p.story,p.actions,1440,p.edition??1);if(epoch===turn)displayPicture(p,canvas,true);break}
   case 'delete':confirmDialog('Удалить рисунок?',async()=>{await Gallery.remove(currentPic.id);gallery()});break
  }
 });
