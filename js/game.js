@@ -115,10 +115,18 @@ function spin(){
  if(phase!=='ready')return;
  phase='spinning';pose(1);
  wheel.spin([...new Set(all('.cell:not(.opened) .tile').map(b=>cards[b.dataset.i].color))],c=>{
-  chosen=c;phase='choose';pose(3);
-  all('.cell .tile').forEach(b=>b.disabled=false);
-  hintTimer=setTimeout(()=>all('.cell .tile').forEach(b=>{if(cards[b.dataset.i].color===chosen)b.classList.add('hint')}),8000)
+  chosen=c;pose(3);awaitCard()
  })
+}
+function awaitCard(){
+ const remaining=all('.cell:not(.opened) .tile');
+ const matches=remaining.filter(b=>cards[b.dataset.i].color===chosen);
+ if(!matches.length){
+  chosen=null;phase='ready';wheel.unlock();return
+ }
+ phase='choose';
+ remaining.forEach(b=>b.disabled=false);
+ hintTimer=setTimeout(()=>matches.forEach(b=>b.classList.add('hint')),8000)
 }
 let activeCard,zoom;
 function choose(b){
@@ -145,10 +153,10 @@ function accept(){
   burst((r.left+r.width/2-s.left)/scale,(r.top+r.height/2-s.top)/scale);AudioFX.play('stars');
   b.style.visibility='visible';cell.animate([{opacity:1},{opacity:0}],{duration:250,fill:'forwards'}).onfinish=()=>cell.replaceChildren();
   cell.classList.add('opened');b.animate([{scale:1},{scale:.15}],{duration:250,fill:'forwards'});
-  pose(0);pose(2,1050,true);chosen=null;
-  if($('.cell:not(.opened)')){phase='ready';wheel.unlock()}
+  pose(0);pose(2,1050,true);
+  if($('.cell:not(.opened)'))awaitCard();
   else{
-   phase='transition';screenEl.classList.add('coloring');burst(0,0,true);AudioFX.play('open');
+   chosen=null;phase='transition';screenEl.classList.add('coloring');burst(0,0,true);AudioFX.play('open');
    setTimeout(()=>{if(epoch===turn){pose(5);AudioFX.play('palette')}},950);
    setTimeout(()=>{if(epoch===turn)beginPainting()},1650)
   }
