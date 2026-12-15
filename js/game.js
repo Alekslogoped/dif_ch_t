@@ -81,7 +81,7 @@ function menu(){
  <div class="options">${pill('rules','Правила','help','blue')+pill('gallery','Моя галерея','gallery','purple')}</div>`)
 }
 function tools(){
- const spots=[[37,16],[56,13],[21,33],[41,34],[59,32],[12,52],[32,53],[52,52],[72,51],[17,71],[37,72],[57,71],[77,70],[31,85],[51,86],[70,84]];
+ const spots=[[38.3,17.7],[56,12.6],[19.6,32.6],[37.4,37],[55.9,32.9],[11.3,50.7],[29.8,54.5],[49.8,51.1],[70.7,48.1],[18.6,69],[42.4,69],[61.5,66],[81,65.6],[30.8,84.2],[51,86.8],[70.3,82.9]];
  const buttons=[['fill','Заливка'],['brush','Кисточка'],['erase','Ластик'],['undo','Отменить'],['redo','Вернуть'],['clear','Очистить'],['save','Сохранить PNG']];
  return `<div class="tools" inert><div class="palette">${PAINTS.map((c,i)=>`<button class="drop" data-act="color" data-i="${i}" aria-label="${NAMES[i]}" title="${NAMES[i]}" style="left:${spots[i][0]}%;top:${spots[i][1]}%;--h:${c}"></button>`).join('')}</div>
  <div class="toolrow">${buttons.map(([a,b])=>btn(a,b,a)).join('')}</div><div class="sizes">${[18,40,78].map(s=>`<button data-act="size" aria-label="Размер кисти ${s}" data-size="${s}"><i style="width:${s*.5+6}px"></i></button>`).join('')}</div>
